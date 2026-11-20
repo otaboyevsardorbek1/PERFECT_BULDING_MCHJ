@@ -30,7 +30,8 @@ services:
       - ./reports:/app/reports
       - ./static/uploads:/app/static/uploads
     ports:
-      - "8000:8000"
+      # Port band bo'lsa: API_PORT=8010 docker compose up -d
+      - "${API_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 30s
@@ -49,7 +50,8 @@ services:
     depends_on:
       - api
     ports:
-      - "3000:3000"
+      # Port band bo'lsa: WEB_PORT=3001 docker compose up -d
+      - "${WEB_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -104,24 +106,26 @@ services:
     build: .
     image: construction-factory-bot:latest
     restart: unless-stopped
-    command: python -c "
-import time, sys
-sys.path.insert(0, '.')
-from database.session import get_db_session
-from utils.event_store import refresh_read_models, SNAPSHOT_INTERVAL
-import logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger('event-worker')
-logger.info('Event Store Worker ishga tushdi')
-while True:
-    try:
-        with get_db_session() as db:
-            refresh_read_models(db)
-            logger.info('Read model\'lar yangilandi')
-    except Exception as e:
-        logger.error(f'Event worker xato: {e}')
-    time.sleep(300)  # har 5 daqiqada yangilash
-"
+    # "|" blok skalari — qatorlar saqlanadi va apostrof escape muammosi yo'q
+    command: |
+      python -c "
+      import time, sys
+      sys.path.insert(0, '.')
+      from database.session import get_db_session
+      from utils.event_store import refresh_read_models, SNAPSHOT_INTERVAL
+      import logging
+      logging.basicConfig(level=logging.INFO)
+      logger = logging.getLogger('event-worker')
+      logger.info('Event Store Worker ishga tushdi')
+      while True:
+          try:
+              with get_db_session() as db:
+                  refresh_read_models(db)
+                  logger.info('Read modellar yangilandi')
+          except Exception as e:
+              logger.error(f'Event worker xato: {e}')
+          time.sleep(300)  # har 5 daqiqada yangilash
+      "
     env_file: .env
     environment:
       - SQLITE_DB_PATH=database/construction.db

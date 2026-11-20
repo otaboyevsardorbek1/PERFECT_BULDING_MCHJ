@@ -1,46 +1,85 @@
-/*
- * Service Worker — PWA (TZ: "Mobil versiya (PWA) — sayt mobil telefonda
- * ilova kabi ishlaydi, offline rejimda katalog va buyurtma saqlaydi").
- *
- * Strategiya: network-first — tarmoq mavjud bo'lsa har doim yangi ma'lumot,
- * tarmoq uzilganda esa oxirgi saqlangan nusxa (offline rejim).
- */
-const CACHE_NAME = "construction-crm-v1";
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/app_v5.js", "/app_v6.js", "/manifest.json"];
+const CACHE_NAME = 'perfect-building-v1';
+const OFFLINE_URL = '/offline';
 
-self.addEventListener("install", (event) => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL).catch(() => null))
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll([
+        '/',
+        '/index.html',
+        '/css/index.css',
+        '/js/main.js',
+        '/manifest.json',
+        '/sw.js',
+      ]);
+    })
   );
-  self.skipWaiting();
 });
 
-self.addEventListener("activate", (event) => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((cacheNames) => {
+      return Promise.all(
+        cacheNames.map((cache) => {
+          if (cache !== CACHE_NAME) {
+            return caches.delete(cache);
+          }
+        })
+      );
+    })
   );
-  self.clients.claim();
 });
 
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  // API so'rovlari keshlanmaydi — har doim yangi ma'lumot kerak
-  if (url.pathname.startsWith("/api/") || url.pathname === "/health") return;
+self.addEventListener('fetch', (event) => {
+  // API so'rovlarini proxy qilish
+  if (event.request.url.includes('localhost:8000') || event.request.url.includes('127.0.0.1:8000')) {
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        // CORS va auth headerlari saqlash
+        const modifiedHeaders = new Headers(response.headers);
+        modifiedHeaders.set('Access-Control-Allow-Origin', '*');
+        modifiedHeaders.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+        modifiedHeaders.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        // Muvaffaqiyatli javobni keshlab qo'yamiz (offline uchun)
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => null);
-        return res;
+        return new response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: modifiedHeaders,
+        });
+      }).catch(() => {
+        return new Response(JSON.stringify({ error: 'Backend unavailable' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' }
+        });
       })
-      .catch(() =>
-        caches.match(req).then((cached) => cached || caches.match("/index.html"))
-      )
-  );
+    );
+    return;
+  }
+
+  // Statik fayllarni cache qilish
+  if (event.request.method === 'GET') {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+
+        return fetch(event.request).then((response) => {
+          // Faqat GET so'rovlar uchun cache qilish
+          if (response.status === 200) {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return response;
+        });
+      }).catch(() => {
+        // Offline rejim: offline sahifasini qaytaramiz
+        if (event.request.mode === 'navigate') {
+          return caches.match(OFFLINE_URL);
+        }
+      })
+    );
+  }
 });

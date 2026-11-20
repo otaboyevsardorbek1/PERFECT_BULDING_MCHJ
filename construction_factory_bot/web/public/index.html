@@ -4,12 +4,38 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>🏗️ Qurilish Korxonasi — Boshqaruv Paneli v3</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Qurilish materiallari savdo va ishlab chiqarish korxonasini boshqarish: ombor, sotuv, ishlab chiqarish, moliya, logistika.">
   <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f172a'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8F%97%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/favicon.ico">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/splash.css">
 </head>
 <body>
+  <!-- 3D yuklanish ekrani (splash.js yashiradi) -->
+  <div id="splash">
+    <div class="splash-scene">
+      <div class="splash-cube">
+        <div class="splash-face f-front"></div>
+        <div class="splash-face f-back"></div>
+        <div class="splash-face f-right"></div>
+        <div class="splash-face f-left"></div>
+        <div class="splash-face f-top"></div>
+        <div class="splash-face f-bottom"></div>
+      </div>
+    </div>
+    <div class="splash-brand">
+      <h1>🏗️ Qurilish Korxonasi</h1>
+      <p>Boshqaruv tizimi yuklanmoqda</p>
+    </div>
+    <div class="splash-progress"><span></span></div>
+    <div class="splash-status" id="splash-status">Serverga ulanmoqda…</div>
+  </div>
+
   <div class="layout">
     <!-- SIDEBAR -->
     <aside class="sidebar">
@@ -82,6 +108,30 @@
 
   <!-- LOGIN -->
   <div id="login-view" class="login-view hidden">
+    <div class="login-shell">
+      <section class="login-hero">
+        <div class="splash-scene">
+          <div class="splash-cube">
+            <div class="splash-face f-front"></div>
+            <div class="splash-face f-back"></div>
+            <div class="splash-face f-right"></div>
+            <div class="splash-face f-left"></div>
+            <div class="splash-face f-top"></div>
+            <div class="splash-face f-bottom"></div>
+          </div>
+        </div>
+        <h2>Qurilish fabrikasi uchun <span>yagona boshqaruv</span> markazi</h2>
+        <p>Ombor, sotuv, ishlab chiqarish, moliya va yetkazib berish — bitta panelda.
+           Telegram bot bilan bir xil ma'lumotlar bazasi, real vaqtda sinxron.</p>
+        <div class="hero-chips">
+          <span>📦 Ombor</span>
+          <span>💰 Sotuv (POS)</span>
+          <span>🏭 Ishlab chiqarish</span>
+          <span>🚚 Logistika</span>
+          <span>📊 Hisobotlar</span>
+          <span>🔐 2FA</span>
+        </div>
+      </section>
     <form class="login-box" id="login-form" autocomplete="on">
       <div class="brand" style="justify-content:center; margin-bottom:8px">
         <div class="brand-logo">🏗️</div>
@@ -104,8 +154,8 @@
         <button type="button" class="btn btn-link btn-sm" id="btn-show-reset" style="text-decoration:underline">🔑 Parolni unutdingizmi?</button>
       </p>
       <p class="muted" style="margin-top:6px; text-align:center">
-        Dashboardga bot ro'yxatidagi xodimlar kiradi.<br>Parol direktor tomonidan o'rnatiladi
-        (<code>python -m dashboard.auth set-password</code>).
+        🔒 Kirish faqat korxona xodimlari uchun.<br>
+        Parolni direktor beradi — muammo bo'lsa administratorga murojaat qiling.
       </p>
     </form>
 
@@ -170,6 +220,7 @@
         <button type="button" class="btn btn-link btn-sm" id="btn-reset-to-login" style="text-decoration:underline">← Kirishga qaytish</button>
       </p>
     </div>
+    </div><!-- /.login-shell -->
   </div>
 
   <!-- Modal -->
@@ -189,6 +240,7 @@
   <script src="/app.js"></script>
   <script src="/app_v5.js"></script>
   <script src="/app_v6.js"></script>
+  <script src="/splash.js"></script>
   <script>
     // PWA: service worker'ni ro'yxatdan o'tkazish (offline rejim uchun)
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

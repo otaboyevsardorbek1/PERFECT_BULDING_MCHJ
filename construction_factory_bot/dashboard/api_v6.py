@@ -88,6 +88,63 @@ def api_list_events(
     }
 
 
+# ================= EVENT STATISTIKASI =================
+# MUHIM: literal yo'l ("/events/stats") parametrli yo'ldan ("/events/{event_id}")
+# OLDIN ro'yxatdan o'tishi shart. Aks holda "stats" event_id deb o'qilib,
+# 422 (int_parsing) qaytaradi — frontend esa jim ravishda bo'sh statistika oladi.
+@router.get("/events/stats")
+def api_event_stats(
+    db: Session = Depends(get_db),
+    user: AuthUser = Depends(require_admin),
+):
+    """
+    Event store statistikasi:
+    - Umumiy event soni
+    - Event turlari bo'yicha
+    - Aggregate'lar bo'yicha
+    - So'nggi event
+    - Sequence raqami
+    """
+    total = db.query(Event).count()
+
+    # Event turlari bo'yicha
+    type_stats = db.execute(text(
+        "SELECT event_type, COUNT(*) as cnt FROM events GROUP BY event_type ORDER BY cnt DESC LIMIT 20"
+    )).fetchall()
+
+    # Aggregate turlari bo'yicha
+    agg_stats = db.execute(text(
+        "SELECT aggregate_type, COUNT(DISTINCT aggregate_id) as entities, COUNT(*) as events "
+        "FROM events GROUP BY aggregate_type ORDER BY events DESC"
+    )).fetchall()
+
+    # So'nggi event
+    last_event = db.query(Event).order_by(Event.id.desc()).first()
+
+    # Snapshot soni
+    snapshot_count = db.query(EventSnapshot).count()
+
+    # Read model soni
+    read_model_count = db.query(ReadModel).count()
+
+    return {
+        "total_events": total,
+        "snapshot_count": snapshot_count,
+        "read_model_count": read_model_count,
+        "last_event": {
+            "id": last_event.id if last_event else None,
+            "sequence": last_event.sequence if last_event else None,
+            "type": last_event.event_type if last_event else None,
+            "occurred_at": str(last_event.occurred_at) if last_event and last_event.occurred_at else None,
+        } if last_event else None,
+        "event_types": [{"type": r[0], "count": r[1]} for r in type_stats],
+        "aggregates": [
+            {"type": r[0], "entities": r[1], "events": r[2]}
+            for r in agg_stats
+        ],
+    }
+
+
 @router.get("/events/{event_id}")
 def api_get_event(
     event_id: int,
@@ -207,61 +264,6 @@ def api_verify_integrity(
         to_seq=req.to_sequence,
     )
     return result
-
-
-# ================= EVENT STATISTIKASI =================
-
-@router.get("/events/stats")
-def api_event_stats(
-    db: Session = Depends(get_db),
-    user: AuthUser = Depends(require_admin),
-):
-    """
-    Event store statistikasi:
-    - Umumiy event soni
-    - Event turlari bo'yicha
-    - Aggregate'lar bo'yicha
-    - So'nggi event
-    - Sequence raqami
-    """
-    total = db.query(Event).count()
-    
-    # Event turlari bo'yicha
-    type_stats = db.execute(text(
-        "SELECT event_type, COUNT(*) as cnt FROM events GROUP BY event_type ORDER BY cnt DESC LIMIT 20"
-    )).fetchall()
-    
-    # Aggregate turlari bo'yicha
-    agg_stats = db.execute(text(
-        "SELECT aggregate_type, COUNT(DISTINCT aggregate_id) as entities, COUNT(*) as events "
-        "FROM events GROUP BY aggregate_type ORDER BY events DESC"
-    )).fetchall()
-    
-    # So'nggi event
-    last_event = db.query(Event).order_by(Event.id.desc()).first()
-    
-    # Snapshot soni
-    snapshot_count = db.query(EventSnapshot).count()
-    
-    # Read model soni
-    read_model_count = db.query(ReadModel).count()
-    
-    return {
-        "total_events": total,
-        "snapshot_count": snapshot_count,
-        "read_model_count": read_model_count,
-        "last_event": {
-            "id": last_event.id if last_event else None,
-            "sequence": last_event.sequence if last_event else None,
-            "type": last_event.event_type if last_event else None,
-            "occurred_at": str(last_event.occurred_at) if last_event and last_event.occurred_at else None,
-        } if last_event else None,
-        "event_types": [{"type": r[0], "count": r[1]} for r in type_stats],
-        "aggregates": [
-            {"type": r[0], "entities": r[1], "events": r[2]}
-            for r in agg_stats
-        ],
-    }
 
 
 # ================= CQRS READ MODEL =================

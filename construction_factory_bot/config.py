@@ -724,6 +724,13 @@ def validate_config():
     
     if not BOT_TOKEN:
         errors.append("BOT_TOKEN belgilanishi shart! (.env faylini tekshiring)")
+    elif "ABCDEFGHIJKLMNOPQRSTUVWXYZ" in BOT_TOKEN or BOT_TOKEN.startswith("1234567890:"):
+        # .env.example'dagi namuna token: Telegram "Unauthorized" beradi va
+        # konteyner cheksiz restart bo'ladi. Aniq xabar bilan erta to'xtaymiz.
+        errors.append(
+            "BOT_TOKEN hali namuna qiymat (1234567890:ABCDEF...). "
+            "@BotFather dan haqiqiy token olib .env ga yozing."
+        )
     
     if not ADMIN_IDS:
         errors.append("ADMIN_IDS kamida bitta admin ID belgilanishi shart!")

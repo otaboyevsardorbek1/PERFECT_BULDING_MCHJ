@@ -1,0 +1,206 @@
+/* ===== 3D Splash / Loading ekrani =====
+   Sof CSS 3D (transform-style: preserve-3d). Tashqi kutubxona yo'q,
+   shuning uchun offline rejimda ham ishlaydi. */
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(37, 99, 235, 0.22) 0%, transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(5, 150, 105, 0.16) 0%, transparent 50%),
+    linear-gradient(160deg, #0b1220 0%, #0f172a 45%, #131f36 100%);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+  opacity: 1;
+  visibility: visible;
+}
+
+#splash.splash-hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---- 3D sahna ---- */
+.splash-scene {
+  width: 190px;
+  height: 190px;
+  perspective: 780px;
+  perspective-origin: 50% 45%;
+}
+
+.splash-cube {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  margin: 36px auto;
+  transform-style: preserve-3d;
+  animation: splash-spin 9s linear infinite;
+}
+
+.splash-face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(96, 165, 250, 0.75);
+  border-radius: 6px;
+  background-color: rgba(30, 58, 138, 0.35);
+  background-image:
+    linear-gradient(rgba(96, 165, 250, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 165, 250, 0.28) 1px, transparent 1px);
+  background-size: 24px 24px;
+  box-shadow: inset 0 0 34px rgba(37, 99, 235, 0.45);
+  backface-visibility: visible;
+}
+
+.splash-face::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 3px;
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.5) 0%, transparent 70%);
+}
+
+.splash-face.f-front  { transform: translateZ(59px); }
+.splash-face.f-back   { transform: rotateY(180deg) translateZ(59px); }
+.splash-face.f-right  { transform: rotateY(90deg) translateZ(59px); }
+.splash-face.f-left   { transform: rotateY(-90deg) translateZ(59px); }
+.splash-face.f-top    { transform: rotateX(90deg) translateZ(59px); }
+.splash-face.f-bottom { transform: rotateX(-90deg) translateZ(59px); }
+
+@keyframes splash-spin {
+  0%   { transform: rotateX(-22deg) rotateY(0deg); }
+  100% { transform: rotateX(-22deg) rotateY(360deg); }
+}
+
+/* ---- Matn ---- */
+.splash-brand {
+  text-align: center;
+  color: #e2e8f0;
+}
+
+.splash-brand h1 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+}
+
+.splash-brand p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+/* ---- Progress ---- */
+.splash-progress {
+  width: 210px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.splash-progress span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  animation: splash-slide 1.25s ease-in-out infinite;
+}
+
+@keyframes splash-slide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.splash-status {
+  font-size: 12px;
+  color: #64748b;
+  min-height: 16px;
+}
+
+/* ---- Landing (login ekrani) hero qismi ---- */
+.login-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 46px;
+  width: 100%;
+  max-width: 900px;
+}
+
+.login-hero {
+  flex: 1 1 0;
+  max-width: 400px;
+  color: #e2e8f0;
+}
+
+.login-hero .splash-scene {
+  width: 150px;
+  height: 150px;
+  margin-bottom: 8px;
+}
+
+.login-hero .splash-cube {
+  width: 92px;
+  height: 92px;
+  margin: 30px auto;
+}
+
+.login-hero .splash-face.f-front  { transform: translateZ(46px); }
+.login-hero .splash-face.f-back   { transform: rotateY(180deg) translateZ(46px); }
+.login-hero .splash-face.f-right  { transform: rotateY(90deg) translateZ(46px); }
+.login-hero .splash-face.f-left   { transform: rotateY(-90deg) translateZ(46px); }
+.login-hero .splash-face.f-top    { transform: rotateX(90deg) translateZ(46px); }
+.login-hero .splash-face.f-bottom { transform: rotateX(-90deg) translateZ(46px); }
+
+.login-hero h2 {
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.login-hero h2 span {
+  color: #60a5fa;
+}
+
+.login-hero p {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #94a3b8;
+}
+
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.hero-chips span {
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  background: rgba(37, 99, 235, 0.14);
+  color: #bfdbfe;
+}
+
+/* Mobil: hero yashiriladi, forma to'liq kenglikda */
+@media (max-width: 860px) {
+  .login-hero { display: none; }
+  .login-shell { max-width: 380px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-cube { animation: none; transform: rotateX(-22deg) rotateY(32deg); }
+  .splash-progress span { animation: none; width: 100%; }
+}

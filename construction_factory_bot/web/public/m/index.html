@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Qurilish korxonasi boshqaruv tizimining mobil ilovasi — rol bo'yicha ekranlar, offline rejim bilan.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Qurilish CRM">
+  <meta name="format-detection" content="telephone=no">
+
+  <title>Qurilish CRM — Mobil</title>
+  <link rel="manifest" href="/m/manifest.webmanifest">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f172a'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8F%97%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f172a'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8F%97%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/m/m.css">
+</head>
+<body>
+  <!-- ===================== SPLASH ===================== -->
+  <div id="splash" class="m-splash" aria-hidden="true">
+    <div class="m-splash-cube">
+      <span class="face front">🏗️</span>
+      <span class="face back"></span>
+      <span class="face right"></span>
+      <span class="face left"></span>
+      <span class="face top"></span>
+      <span class="face bottom"></span>
+    </div>
+    <p class="m-splash-title">Qurilish CRM</p>
+    <p class="m-splash-sub">Mobil ilova</p>
+  </div>
+
+  <!-- ===================== LOGIN ===================== -->
+  <section id="login-view" class="m-view m-login hidden">
+    <div class="m-login-brand">
+      <div class="m-logo">🏗️</div>
+      <h1>Qurilish CRM</h1>
+      <p>Ishchi telefoni va paroli bilan kiring</p>
+    </div>
+
+    <form id="login-form" class="m-card m-login-form" autocomplete="on">
+      <label class="m-field">
+        <span>Telefon raqam</span>
+        <input id="login-phone" name="username" type="tel" inputmode="tel"
+               placeholder="+998 90 123 45 67" autocomplete="username" required>
+      </label>
+      <label class="m-field">
+        <span>Parol</span>
+        <input id="login-password" name="password" type="password"
+               placeholder="••••••••" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="m-error hidden"></p>
+      <button id="login-submit" class="m-btn m-btn-primary" type="submit">
+        <span class="m-btn-label">Kirish</span>
+      </button>
+      <p class="m-login-hint">
+        Parolni bilmayapsizmi? Administratorga murojaat qiling.
+      </p>
+    </form>
+  </section>
+
+  <!-- ===================== 2FA / OTP ===================== -->
+  <section id="otp-view" class="m-view m-login hidden">
+    <div class="m-login-brand">
+      <div class="m-logo">🔐</div>
+      <h1>Ikki bosqichli himoya</h1>
+      <p>Google Authenticator ilovasidagi 6 xonali kodni kiriting</p>
+    </div>
+    <form id="otp-form" class="m-card m-login-form" autocomplete="on">
+      <label class="m-field">
+        <span>Kod</span>
+        <input id="otp-code" type="text" inputmode="numeric" pattern="[0-9]*"
+               maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
+      </label>
+      <p id="otp-error" class="m-error hidden"></p>
+      <button id="otp-submit" class="m-btn m-btn-primary" type="submit">
+        <span class="m-btn-label">Tasdiqlash</span>
+      </button>
+      <button id="otp-back" class="m-btn m-btn-ghost" type="button">Orqaga</button>
+    </form>
+  </section>
+
+  <!-- ===================== APP SHELL ===================== -->
+  <div id="app-view" class="m-app hidden">
+    <header class="m-topbar">
+      <button id="btn-back" class="m-icon-btn hidden" aria-label="Orqaga">←</button>
+      <div class="m-topbar-title">
+        <strong id="screen-title">Asosiy</strong>
+        <span id="topbar-role">—</span>
+      </div>
+      <span id="net-badge" class="m-badge hidden" title="Tarmoq holati">offline</span>
+      <button id="btn-refresh" class="m-icon-btn" aria-label="Yangilash">⟳</button>
+    </header>
+
+    <main id="screen-host" class="m-content" aria-live="polite"></main>
+
+    <nav id="tabbar" class="m-tabbar" aria-label="Asosiy navigatsiya"></nav>
+  </div>
+
+  <!-- ===================== MODAL ===================== -->
+  <div id="modal" class="m-modal hidden">
+    <div class="m-modal-box">
+      <h3 id="modal-title">—</h3>
+      <p id="modal-text">—</p>
+      <div class="m-modal-actions">
+        <button id="modal-cancel" class="m-btn m-btn-ghost">Bekor qilish</button>
+        <button id="modal-ok" class="m-btn m-btn-danger">Chiqish</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="m-toast hidden"></div>
+
+  <script src="/m/m.js"></script>
+</body>
+</html>

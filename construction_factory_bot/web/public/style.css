@@ -17,6 +17,11 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Global yashirish qoidasi.
+   app.js `classList.add("hidden")` bilan OTP formasi, reset oynasi,
+   logout tugmasi va user chip'ni yashiradi — usiz ular doim ko'rinadi. */
+.hidden { display: none !important; }
+
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   background: #f1f5f9;
@@ -29,6 +34,8 @@ body {
 
 .sidebar {
   width: 250px;
+  flex: 0 0 250px;      /* flex ichida siqilib ketmasin */
+  min-width: 0;
   background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
   color: #cbd5e1;
   padding: 18px 12px;
@@ -131,6 +138,14 @@ tbody tr:hover { background: #f8fafc; }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
 .btn-sm { padding: 4px 9px; font-size: 12px; }
+/* Matnli (link) tugma — login ekranidagi "Parolni unutdingizmi?" kabi */
+.btn-link {
+  background: transparent;
+  color: var(--primary);
+  padding: 4px 6px;
+  font-weight: 600;
+}
+.btn-link:hover { filter: none; text-decoration: underline; }
 .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* Form */
@@ -178,11 +193,41 @@ textarea.form-control { min-height: 70px; resize: vertical; }
 .section-actions { display: flex; gap: 8px; align-items: center; }
 
 @media (max-width: 900px) {
-  .sidebar { width: 64px; }
-  .sidebar .brand-title, .sidebar .brand-sub, .sidebar .nav-item { font-size: 0; }
-  .nav-item { padding: 10px 0; text-align: center; }
-  .main { max-width: 100vw; padding: 14px; }
+  /* Sidebar gorizontal navigatsiya paneliga aylanadi (ilgari 250px dan
+     ~24px gacha siqilib, menyu butunlay ko'rinmas bo'lib qolardi) */
+  .layout { flex-direction: column; }
+  .sidebar {
+    position: sticky; top: 0; z-index: 60;
+    width: 100%; height: auto; max-height: none;
+    flex: 0 0 auto;
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 8px 10px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .sidebar .brand { flex: 0 0 auto; padding: 0 8px 0 0; }
+  .sidebar .brand-sub { display: none; }
+  .sidebar .brand-title { font-size: 13px; white-space: nowrap; }
+  .nav { flex-direction: row; flex: 0 0 auto; gap: 6px; }
+  .nav-item { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+  .sidebar-footer {
+    flex: 0 0 auto; flex-direction: row; gap: 6px;
+    border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 0 0 0 8px;
+  }
+  .main { max-width: 100%; min-width: 0; padding: 14px; }
   .form-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .topbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .topbar h1 { font-size: 18px; }
+  .topbar-right { flex-wrap: wrap; gap: 8px; }
+  /* API holati telefonda joy egallamaydi — xato bo'lsa toast ko'rsatiladi */
+  #api-status { display: none; }
+  .pill { font-size: 11px; padding: 4px 10px; }
+  .cards { grid-template-columns: 1fr; }
 }
 
 /* ===== Login (auth) ===== */

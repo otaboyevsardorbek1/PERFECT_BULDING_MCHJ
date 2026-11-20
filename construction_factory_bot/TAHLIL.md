@@ -358,3 +358,285 @@ bulut bo'limlari (HPA, Spot/Reserved) — mavjud tizim uchun infratuzilma/
 strategiya tavsiyalari; ular `PROJECT_GUIDE.md` "Kelajak" ro'yxatida saqlanadi.
 Hozirgi tizimda 3.9'ning talab bashorati/narx optimizatsiyasi qismi allaqachon
 `handlers/ai_predict.py` + `utils/ai_prediction.py` orqali mavjud.
+---
+
+## 13. Web frontend: 3D splash, landing va production sozlamalari
+
+**Sana:** 2026-11-01
+
+### 13.1 3D yuklanish ekrani (yangi)
+
+- `web/public/splash.css` — sof CSS 3D (`transform-style: preserve-3d`) blueprint
+  kub animatsiyasi. Tashqi kutubxona yo'q, offline (PWA) rejimda ham ishlaydi.
+  `prefers-reduced-motion` hurmat qilinadi.
+- `web/public/splash.js` — interfeys tayyor bo'lganda splash'ni yumshoq yashiradi:
+  minimal ko'rsatish 900 ms, maksimal kutish 7 s (backend javob bermasa ham
+  foydalanuvchi login ekranini ko'radi). Splash DOM'dan butunlay olib tashlanadi.
+
+### 13.2 Landing (login ekrani)
+
+- `index.html` — `#login-view` ichiga `.login-shell` + `.login-hero` qo'shildi:
+  3D kub, sarlavha, tavsif va modul chiplari. 860 px dan tor ekranda hero
+  yashiriladi, forma to'liq kenglikda qoladi.
+
+### 13.3 Tuzatilgan xatolar
+
+- **`.hidden` global qoidasi yo'q edi.** `style.css` da faqat `.modal.hidden`,
+  `.toast.hidden`, `.login-view.hidden`, `.form-error.hidden` bor edi.
+  Natijada `#otp-form`, `#reset-view`, `#user-chip`, `#btn-logout`
+  (ular `class="hidden"` bilan boshlanadi) doim ko'rinib turardi.
+  Endi `.hidden { display: none !important; }` global qoidasi qo'shildi.
+- `.btn-link` uslubi yo'q edi — "Parolni unutdingizmi?" tugmasi brauzerning
+  standart (sariq) ko'rinishida chiqardi. Endi brend rangida.
+- `index.html` da `viewport` meta ikki marta takrorlangan edi — olib tashlandi.
+
+### 13.4 `web/server.js` production sozlamalari
+
+- **ETag + 304** (`If-None-Match`) — takroriy yuklashda trafik tejaydi.
+- **gzip** (`zlib`) — matnli fayllar uchun; `app.js` 71 KB dan ~17.6 KB ga tushdi.
+- **Xavfsizlik headerlari:** `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`.
+- **Cache-Control:** HTML — `no-cache`, CSS/JS — `max-age=0, must-revalidate`
+  (fayl nomlarida hash yo'q, shuning uchun tez yangilanish muhim).
+- SPA fallback va path-traversal himoyasi saqlab qolindi.
+
+### 13.5 Service Worker
+
+- `sw.js`: `CACHE_NAME` `v1` -> `v2`, `SHELL` ro'yxatiga `splash.css`,
+  `splash.js` qo'shildi (aks holda offline rejimda splash uslubsiz ko'rinardi).
+
+### 13.6 Tekshiruv
+
+- `node --check` — `server.js`, `splash.js`, `sw.js` toza.
+- `chromium --headless` bilan tekshirildi: splash 350 ms da ko'rinadi,
+  ~1 s da yashiriladi, JS konsol xatosi yo'q.
+- Desktop (1400x900) va mobil (390x844) skrinshotlar tekshirildi.
+- `curl` tekshiruvi: `/`, `/index.html`, `/splash.css`, `/splash.js`,
+  `/style.css`, `/app.js`, `/shop.html`, `/health` — hammasi 200;
+  gzip `Content-Encoding: gzip`, ETag bilan 304 ishlaydi.
+
+---
+
+## 14. Deploy va mobil ko'rinish tuzatishlari
+
+### 14.1 `docker-compose.yml` — YAML sintaksis xatosi (compose umuman ishlamasdi)
+
+- `event-worker` xizmatining `command:` qismi ikki qatorli `"..."` (double-quoted
+  YAML skalari) sifatida yozilgan edi. Unda `logger.info('Read model\'lar ...')`
+  ichidagi `\'` — YAML uchun **noto'g'ri escape**. Shu sababli
+  `docker compose ps` / `up` `yaml: line 108: could not find expected ':'`
+  xatosi bilan to'xtardi.
+- Qo'shimcha muammo: double-quoted skalarda YAML qatorlarni probelga buklaydi,
+  ya'ni escape tuzatilganda ham Python kodi bitta qatorga aylanib sintaksis
+  xato berardi.
+- Yechim: `command: |` blok skalari (qatorlar saqlanadi), apostrof muammosi yo'q.
+  Tekshirildi: `docker compose config` toza, `event-worker` konteynerda ishlaydi
+  (`Read modellar yangilandi` logi).
+
+### 14.2 `requirements.txt` — `jinja2` yo'q edi (API konteyneri crash-loop)
+
+- `dashboard/app.py` `Jinja2Templates` ishlatadi, lekin `jinja2` requirements'da
+  yo'q edi. Natijada `api` konteyneri ishga tushishda yiqilardi:
+  `AssertionError: jinja2 must be installed to use Jinja2Templates`.
+- `jinja2==3.1.6` qo'shildi. Image ichidagi barcha third-party importlar
+  tekshirildi: `jinja2`, `multipart`, `itsdangerous` yo'q edi.
+- **`python-multipart` ham yetishmasdi:** `POST /login` (dashboard/app.py) va
+  `POST /api/payments/click` (dashboard/payments.py) `await request.form()`
+  ishlatadi; kutubxonasiz bu chaqiruv xato beradi va `/login` **har doim 400**
+  qaytaradi (xato `except Exception` ichida yutiladi). `python-multipart==0.0.6`
+  qo'shildi.
+- `itsdangerous` ishlatilmaydi (`SessionMiddleware` yo'q), shuning uchun
+  qo'shilmadi.
+- Testlar uchun: `httpx==0.27.2` (FastAPI `TestClient`). Usiz
+  `pytest` 17 ta modulni yig'a olmay yiqilardi.
+
+### 14.3 Mobil dashboard — sidebar siqilib ko'rinmas bo'lib qolardi
+
+- `.sidebar` da `flex-shrink` cheklovi yo'q edi: flex konteynerda 250px dan
+  ~24px gacha siqilib, menyu butunlay ko'rinmay qolardi.
+- Desktop: `flex: 0 0 250px` (siqilmaydi).
+- `max-width: 900px`: sidebar **gorizontal navigatsiya paneliga** aylanadi
+  (brand + scroll bo'ladigan nav + footer), `.main` `max-width: 100%`.
+  Ilgari `font-size: 0` bilan matn ham, emoji ham o'chib ketardi.
+- `max-width: 640px`: topbar ustun ko'rinishida, `#api-status` yashiriladi
+  (telefonda joy egallamasin), kartochkalar bir ustunda.
+
+### 14.4 Login oynasi matni
+
+- Landing'da foydalanuvchiga qaratilmagan ichki ko'rsatma
+  (`python -m dashboard.auth set-password`) olib tashlandi; o'rniga
+  "Kirish faqat korxona xodimlari uchun..." matni.
+
+### 14.5 Tekshiruv (real login bilan)
+
+- `+998901234567` xodimi uchun parol hujjatlashtirilgan CLI orqali o'rnatildi:
+  `python -m dashboard.auth set-password --phone +998901234567 --password parol1234`
+  (rol: direktor).
+- Headless Chromium (CDP) bilan: noto'g'ri parol -> "Telefon yoki parol
+  noto'g'ri"; to'g'ri parol -> login yashiriladi, dashboard ma'lumotlari
+  (9 mahsulot, 17 xom ashyo, 12 xodim, 56 015 000 so'm ombor qiymati),
+  user-chip "Azizov Sardor · 👑 Direktor", token saqlanadi, reload'dan keyin
+  sessiya saqlanadi, konsol xatosi yo'q.
+- Mobil 390x844: gorizontal nav, `scrollWidth == 390` (gorizontal scroll yo'q),
+  kartochkalar bir ustunda. Planshet 768x900 va desktop 1440x900 tekshirildi.
+
+### 14.6 Docker konteynerlarida tekshiruv
+
+- `docker compose build` -> `construction-factory-bot:latest` muvaffaqiyatli.
+- `api` konteyneri **healthy**, `web` **healthy**, `event-worker` ishlayapti
+  (`Read modellar yangilandi`), `bot` handlerlarni ro'yxatdan o'tkazadi.
+- `web` konteyneridagi `/health`: `python_api` bilan aloqa bor.
+- Konteyner orqali real login: `POST /api/login` -> 200,
+  `Azizov Sardor | direktor`.
+- Headless Chromium (konteyner stack, port 3000): splash 350 ms da ko'rinadi,
+  1 s da yashiriladi; login -> dashboard (3 blok, kartochkalar, user-chip),
+  token saqlanadi; mobil 390x844 da gorizontal scroll yo'q; konsol xatosi yo'q.
+- gzip + ETag + xavfsizlik headerlari konteynerda ham ishlaydi.
+
+### 14.7 Testlar va eski HTML login
+
+- `requirements.txt` ga qo'shildi: `jinja2==3.1.6`, `python-multipart==0.0.6`,
+  `httpx==0.27.2`. Usiz image ichida `pytest` 17 ta modulni yig'a olmasdi va
+  `POST /login` har doim 400 qaytarardi.
+- Image ichida (Python 3.11, barcha dependency'lar bilan) to'liq to'plam:
+  **700 passed** (7 daqiqa 27 soniya). Kod regressiyasi yo'q.
+- Konteynerda tekshirildi: `POST /login` (form) -> 303 va `web_token` cookie,
+  `GET /` -> 200 ("Qurilish Korxonasi Dashboard"), SPA `POST /api/login` -> 200.
+
+### 14.8 Ma'lum cheklovlar
+
+- `bot` konteyneri `.env` dagi namuna `BOT_TOKEN` (1234567890...) bilan
+  ishga tushadi va Telegram `Unauthorized` beradi — haqiqiy token kiritilishi kerak.
+- Hostda 8000-portni boshqa jarayon egallagani uchun tekshiruv vaqtida API
+  `8010:8000` mapping bilan ko'tarildi (konteynerlar ichida `api:8000` o'zgarmagan).
+
+---
+
+## 15. 🐞 Xatolar tahlili, mobil PWA va ishga tushirish qo'llanmasi
+
+Ushbu bosqichda tizim qayta ko'zdan kechirildi: **17 ta xato** topilib tuzatildi,
+mobil PWA poydevori (login + rol ekranlari) qurildi va to'liq ishga tushirish
+qo'llanmasi (`run_instruksiya.md`) yozildi. Kod regressiyasi yo'q:
+**700 passed** (Python 3.11, Docker image).
+
+### 15.1 Backend / API
+
+1. **Mobil API ulanmagan edi.** `dashboard/api_mobile.py` fayli mavjud bo'lsa-da
+   `dashboard/app.py` da `include_router` chaqirilmagan → `/api/mobile/*`
+   har doim **404**. Endi router `shop` routeridan keyin ro'yxatdan o'tadi.
+2. **Router prefiksi noto'g'ri.** `APIRouter(prefix="/mobile")` da `/api` yo'q
+   edi; endpoint `/mobile/bootstrap` bo'lardi. `/api/mobile` ga o'girildi.
+3. **Mobil kartochkalar mantig'i xato.** `_home_cards` barcha kartochkalarni
+   `reports` ruxsatiga bog'lagan edi: **buxgalter** (reports+warehouse, lekin
+   production/employees yo'q) mahsulot va xodim raqamlarini ko'rar, **ishchi**
+   esa noto'g'ri to'plam olardi. Endi har bir kartochka o'z moduli bo'yicha
+   tekshiriladi; `warehouse_value` qo'shimcha `see_cost` bilan cheklangan.
+   Tekshiruv (barcha 8 rol): direktor 9, sotuvchi 5, kassir 2, omborchi 3,
+   haydovchi 4, buxgalter 3, ishchi 3, yuklovchi 3 kartochka.
+4. **Yetkazish hisobida noto'g'ri maydon.** “Bugun yetkazildi”
+   `Delivery.created_at` (yaratilgan vaqt) bo'yicha hisoblanardi — to'g'risi
+   `delivered_at`.
+5. **Bot cheksiz crash-loop.** Namuna `BOT_TOKEN` bilan Telegram
+   `Unauthorized` berib, konteyner tushunarsiz traceback bilan qayta-qayta
+   ishga tushardi. Endi `validate_config()` namuna/bo'sh tokenni erta aniqlab,
+   aniq xabar yozadi va `exit(2)` qiladi.
+6. **Token logga tushardi.** `main.py` `BOT_TOKEN[:10]` ni logga yozardi
+   (sir oshkor). Endi faqat “belgilangan / YO'Q”.
+7. **`/events/stats` 422 qaytarardi.** `api_v6.py` da `/events/{event_id}`
+   (parametrli) `/events/stats` (literal) dan **oldin** ro'yxatdan o'tgan edi;
+   “stats” `event_id` deb o'qilib `int_parsing` xatosi chiqardi. Frontend
+   (`.catch(() => ({}))`) xatoni yutib, CQRS sahifasi bo'sh statistika
+   ko'rsatardi. Literal yo'l yuqoriga ko'chirildi → endi 200 + haqiqiy ma'lumot
+   (`total_events`, `event_types`, `aggregates`).
+
+### 15.2 Node.js web server (`web/server.js`)
+
+8. **Buzilgan URL serverni o'ldirardi.** `/%E0%A4%A` kabi noto'g'ri
+   percent-encoding `decodeURIComponent` da exception berib butun Node.js
+   jarayonini yiqitardi (konteyner `000` javob qaytarib restart bo'lardi).
+   Endi `try/catch` → 400, plus so'rov ishlovida umumiy `try/catch`.
+9. **404 o'rniga 200 HTML.** Mavjud bo'lmagan statik fayl (`/app.js`) so'ralganda
+   `index.html` 200 bilan qaytardi — brauzer JS/CSS o'rniga HTML olib,
+   keshlarni buzardi. Endi kengaytmali yo'l uchun **404**, fallback faqat
+   kengaytmasiz SPA navigatsiyasi uchun.
+10. **Path traversal himoyasi zaif.** `filePath.startsWith(PUBLIC_DIR)` qardosh
+    papkani (`publicfoo/`) ham o'tkazardi. Endi `PUBLIC_DIR + path.sep`.
+11. **`.webmanifest` MIME yo'q.** PWA manifesti `application/octet-stream`
+    bilan berilardi va brauzer uni rad etardi. `application/manifest+json`.
+12. **`/m` marshruti yo'q edi.** `/m` desktop `index.html` ni ko'rsatardi;
+    endi `/m` → **301** `/m/`, `/m/*` → mobil qobiq (mavjud bo'lmasa 404).
+13. **Offline rejim ishlamasdi.** `/m` (slashsiz) URL SW scope `/m/` ichiga
+    tushmaydi → SW sahifani boshqarmaydi → offline navigatsiya ishlamaydi.
+    301 redirect + SW `clients.claim()` dan keyin bir marta qayta yuklash bilan
+    hal qilindi. Natija: offline holatda sahifa qayta yuklansa ham ilova
+    qobig'i va **9 ta keshlangan kartochka** ko'rsatiladi.
+
+### 15.3 Mobil PWA poydevori
+
+`web/public/m/` — alohida scope va o'z service worker'i bilan:
+
+- `index.html` — splash (3D kub), login, 2FA/OTP, ilova qobig'i, tab bar,
+  modal, toast.
+- `m.css` — desktop `style.css` bilan bir xil palitra; `env(safe-area-inset-*)`
+  hisobga olingan; `prefers-reduced-motion` qo'llab-quvvatlanadi.
+- `m.js` — auth (`mb_token`/`mb_refresh` — desktop sessiyasidan mustaqil),
+  refresh, 2FA, server-driven ekranlar, offline navbat (`mb_queue`),
+  `bootstrap`/`home` javoblarini keshlash (`mb_boot`/`mb_home`).
+- `manifest.webmanifest` — `scope: /m/`, `display: standalone`, `portrait`.
+- `sw.js` — scope `/m/`: app shell kesh-birinchi, navigatsiya tarmoq→kesh,
+  `/api/*` hech qachon keshlanmaydi.
+
+Backend: `GET /api/mobile/bootstrap` (ilova, foydalanuvchi, rol, ruxsat etilgan
+ekranlar, feature flaglar, sessiya siyosati) va `GET /api/mobile/home`
+(rolga mos kartochkalar).
+
+### 15.4 Docker / infra
+
+14. **Portni sozlab bo'lmasdi.** `docker-compose.yml` da `ports: "8000:8000"`
+    qattiq yozilgan, override fayl esa `ports` ro'yxatini **birlashtiradi**
+    (almashtirmaydi) — 8000 baribir band bo'lib qolardi. Endi
+    `"${API_PORT:-8000}:8000"` va `"${WEB_PORT:-3000}:3000"`:
+    `API_PORT=8010 docker compose up -d`.
+
+### 15.5 Testlar va yordamchi skriptlar
+
+15. **Testlar production bazasiga yozardi.** `TEST_MODE=true` faqat rate-limit'ni
+    o'chirar, bazani almashtirmasdi — `dashboard.app` import qilinishi bilan
+    `get_db` haqiqiy `database/construction.db` ga ulanardi va TestClient orqali
+    yaratilgan yozuvlar production bazada qolib ketardi. Bazada **9 ta
+    “Test Employee” yozuvi** topildi. Endi `tests/conftest.py` `config`
+    import qilinishidan oldin `SQLITE_DB_PATH` ni
+    `/tmp/construction_test.db` ga yo'naltiradi. Tekshirildi: haqiqiy papkada
+    **217 test** ishlagach production baza o'zgarmadi (12 xodim / 9 test yozuv).
+16. **`run.sh` / `status.sh` / `stop.sh` ishlamasdi.** `run.sh`
+    `construction_factory_bot/requirements.txt` (papka ikki marta) yo'lini
+    ko'rsatar, backend'ni **Flask/gunicorn** deb **5000**-portda ishga tushirar
+    edi (aslida `dashboard/app.py` — **FastAPI/ASGI**, 8000), `.env` ni
+    `export $(grep ... | xargs)` bilan o'qib bo'shliqli qiymatlarni buzardi.
+    Uchala skript qayta yozildi (venv, `set -a`, uvicorn 8000, node 3000,
+    PID/log fayllar, port bo'shatish).
+17. **`favicon.ico` yo'q edi.** Brauzer 404 olardi. Brendga mos 32×32 ICO
+    yaratildi (`web/public/favicon.ico`), `index.html` ga icon linklar
+    qo'shildi, desktop SW keshiga kiritildi (`v2` → `v3`).
+
+### 15.6 Tekshiruv natijalari (Docker stek)
+
+- `api` **healthy** (8010→8000), `web` **healthy** (3000), `event-worker` up,
+  `bot` aniq xabar bilan to'xtaydi (token kutilmoqda).
+- `GET /m` → 301 → `/m/` → 200; barcha mobil fayllar to'g'ri MIME bilan.
+- Headless Chromium (390×844, Docker stek): login → ilova, rol “👑 Direktor”,
+  5 tab + kartochka bosib yig'ish/mijozlar/yoqilg'i ekranlariga o'tish,
+  gorizontal scroll yo'q (`scrollWidth == clientWidth == 390`), profil ekrani,
+  **offline qayta yuklashda 9 ta keshlangan kartochka**, konsol xatosi yo'q.
+- Desktop (1280×900) 33 sahifaning barchasi bosib ko'rildi: 4xx/5xx yo'q
+  (faqat `/favicon.ico` 404 edi — tuzatildi).
+- `/api/events/stats` → 200 (avval 422).
+
+### 15.7 Qolgan ma'lum cheklovlar
+
+- `bot` haqiqiy `BOT_TOKEN` kutilmoqda (namuna token bilan ishlamaydi).
+- Docker stekda port band bo'lsa `API_PORT`/`WEB_PORT` ishlatiladi.
+- `docker run --env-file .env` inline izohlarni tozalamaydi (Compose tozalaydi) —
+  doim `docker compose` ishlatilsin.
+- Production DB da qolgan 9 ta “Test Employee” yozuvi hali o'chirilmagan
+  (buyruq `run_instruksiya.md` 11-bo'limida).

@@ -1,11 +1,19 @@
-.ourent/
-.env
-# Secrets
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
+
+# Node.js
+node_modules/
+dist/
+/.hot-module-replacement-token
+
+# Environment files
 .env
 .env.*
 !.env.example
-**/.env
-**/.env.*
 
 # Ourent
 .ourent/
@@ -15,14 +23,14 @@
 *.backup
 .env.backup
 
-# Python
-__pycache__/
-*.py[cod]
-venv/
-.venv/
-.pytest_cache/
-
 # IDE / OS
 .vscode/
 .idea/
 .DS_Store
+
+# Build artifacts
+/dist
+/coverage
+
+# TypeScript temp files
+*.tsbuildinfo

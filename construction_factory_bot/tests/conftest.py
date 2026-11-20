@@ -4,6 +4,7 @@ Pytest konfiguratsiyasi va fixtures
 
 import os
 import sys
+import tempfile
 import pytest
 from datetime import datetime, timedelta
 from sqlalchemy import create_engine
@@ -16,6 +17,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['TEST_MODE'] = 'true'
 os.environ['BOT_TOKEN'] = 'test_token_1234567890:ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 os.environ['ADMIN_IDS'] = '123456789'
+
+# MUHIM: testlar production bazasiga (database/construction.db) yozmasligi kerak.
+# Ilgari TEST_MODE faqat rate-limit'ni o'chirardi, lekin `dashboard.app` import
+# qilinganda `get_db`/`SessionLocal` haqiqiy SQLite faylga ulanardi — natijada
+# TestClient orqali yaratilgan yozuvlar ("Test Employee" va h.k.) production
+# bazada qolib ketardi. Endi test DB va zaxira papkasi vaqtinchalik joyga
+# yo'naltiriladi (config import qilinishidan oldin).
+os.environ.setdefault('USE_POSTGRESQL', 'false')
+os.environ.setdefault('SQLITE_DB_PATH', os.path.join(tempfile.gettempdir(), 'construction_test.db'))
+os.environ.setdefault('BACKUP_DIR', os.path.join(tempfile.gettempdir(), 'construction_test_backups'))
 
 
 @pytest.fixture(scope="session")

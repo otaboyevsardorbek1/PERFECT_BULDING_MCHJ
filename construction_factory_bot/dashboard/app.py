@@ -177,6 +177,11 @@ app.include_router(payments_router)
 from dashboard.shop import router as shop_router
 app.include_router(shop_router)
 
+# Mobil PWA (TZ 11-D): login + rol bo'yicha ekranlar. Ekranlar ro'yxati
+# config.ROLES asosida serverda hisoblanadi — ilovani qayta yig'ish shart emas.
+from dashboard.api_mobile import router as mobile_router
+app.include_router(mobile_router)
+
 
 @app.get("/health")
 def health_check():

@@ -70,6 +70,8 @@ passlib==1.7.4
 # Asosiy webserver uchun
 fastapi==0.104.1                # Web API uchun
 uvicorn[standard]==0.24.0       # ASGI server
+jinja2==3.1.6                   # dashboard/app.py: Jinja2Templates (HTML sahifalar)
+python-multipart==0.0.6         # request.form(): POST /login va /api/payments/click
 
 # PDF generatsiya
 reportlab==4.0.4                # PDF hisobotlar uchun
@@ -83,6 +85,7 @@ arrow==1.3.0                    # Sana/vaqt utilities
 pytest==7.4.3
 pytest-asyncio==0.21.1
 pytest-timeout>=2.2.0          # pytest.ini --timeout uchun
+httpx==0.27.2                   # FastAPI TestClient uchun (tests/test_api)
 
 # Code formatting
 black==23.11.0

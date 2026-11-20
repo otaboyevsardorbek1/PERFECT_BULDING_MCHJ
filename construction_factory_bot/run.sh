@@ -1,177 +1,86 @@
 #!/bin/bash
-
 # =====================================================
-# PERFECT_BULDING_MCHJ - Barcha xizmatlarni ishga tushirish
+# Qurilish Korxonasi — barcha xizmatlarni lokal ishga tushirish
+# (Docker'siz: FastAPI + Node.js web + Telegram bot)
+#
+# Ishlatish:  ./run.sh
+# To'xtatish: ./stop.sh
+# Holat:      ./status.sh
 # =====================================================
+set -u
 
-set -e  # Xatolikda to'xtatish
-
-# Rangli chiqish uchun
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}   PERFECT_BULDING_MCHJ - STARTUP     ${NC}"
-echo -e "${BLUE}========================================${NC}"
-
-# Loyiha ildiz papkasiga o'tish
 cd "$(dirname "$0")"
 
-# =====================================================
-# 1. O'zgaruvchilarni yuklash
-# =====================================================
+GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; BLUE='\033[0;34m'; NC='\033[0m'
+
+API_PORT="${API_PORT:-8000}"
+WEB_PORT="${WEB_PORT:-3000}"
+
+echo -e "${BLUE}========================================${NC}"
+echo -e "${BLUE}   QURILISH KORXONASI — STARTUP        ${NC}"
+echo -e "${BLUE}========================================${NC}"
+
+# 1) .env (set -a bilan xavfsiz yuklash — qiymatlardagi bo'shliqlar saqlanadi)
 if [ -f .env ]; then
-    echo -e "${GREEN}✓ .env fayl topildi, yuklanmoqda...${NC}"
-    export $(grep -v '^#' .env | xargs)
+    set -a
+    # shellcheck disable=SC1091
+    . ./.env
+    set +a
+    echo -e "${GREEN}✓ .env yuklandi${NC}"
 else
-    echo -e "${YELLOW}⚠ .env fayl topilmadi, standart sozlamalar ishlatiladi${NC}"
+    echo -e "${RED}✗ .env topilmadi. Avval: cp .env.example .env  va BOT_TOKEN/ADMIN_IDS ni to'ldiring${NC}"
+    exit 1
 fi
 
-# =====================================================
-# 2. Python virtual muhitni tekshirish
-# =====================================================
-if [ ! -d "venv" ]; then
-    echo -e "${YELLOW}⚠ Virtual muhit topilmadi, yaratilmoqda...${NC}"
-    python3 -m venv venv
+# 2) Virtual muhit
+if [ ! -d venv ]; then
+    echo -e "${YELLOW}⚠ venv yaratilmoqda...${NC}"
+    python3 -m venv venv || { echo -e "${RED}✗ venv yaratilmadi${NC}"; exit 1; }
 fi
-
-echo -e "${GREEN}✓ Virtual muhit aktivlashtirilmoqda...${NC}"
+# shellcheck disable=SC1091
 source venv/bin/activate
 
-# =====================================================
-# 3. Kerakli paketlarni o'rnatish
-# =====================================================
-if [ -f "construction_factory_bot/requirements.txt" ]; then
-    echo -e "${GREEN}✓ Kerakli paketlar o'rnatilmoqda...${NC}"
-    pip install -r construction_factory_bot/requirements.txt
-    pip install flask-cors gunicorn  # Qo'shimcha paketlar
-fi
+# 3) Kutubxonalar
+python -c "import fastapi" 2>/dev/null || {
+    echo -e "${YELLOW}⚠ Kutubxonalar o'rnatilmoqda...${NC}"
+    pip install -q -r requirements.txt || { echo -e "${RED}✗ pip install xatosi${NC}"; exit 1; }
+}
 
-# =====================================================
-# 4. Ma'lumotlar bazasini tekshirish
-# =====================================================
-if [ ! -f "construction_factory_bot/database/construction.db" ]; then
-    echo -e "${YELLOW}⚠ Ma'lumotlar bazasi topilmadi, yaratilmoqda...${NC}"
-    cd construction_factory_bot
-    python -c "from database.models import init_db; init_db()" || true
-    cd ..
-fi
+# 4) Ishchi papkalar
+mkdir -p logs pids reports/excel reports/charts backups
 
-# =====================================================
-# 5. PID fayllar uchun papka yaratish
-# =====================================================
-mkdir -p logs
-mkdir -p pids
+# 5) Oldingi jarayonlarni to'xtatish
+for f in pids/api.pid pids/web.pid pids/bot.pid; do
+    [ -f "$f" ] && kill -15 "$(cat "$f")" 2>/dev/null
+    rm -f "$f"
+done
+sleep 1
 
-# =====================================================
-# 6. Telegram Botni ishga tushirish
-# =====================================================
-echo -e "${BLUE}▶ Telegram bot ishga tushirilmoqda...${NC}"
-cd construction_factory_bot
+start() {  # start <nom> <pid-fayl> <log-fayl> <buyruq...>
+    local name="$1" pidf="$2" logf="$3"; shift 3
+    nohup "$@" > "$logf" 2>&1 &
+    echo $! > "$pidf"
+    echo -e "${GREEN}✓ $name ishga tushdi (PID $(cat "$pidf"))${NC}"
+}
 
-# Eski jarayonni o'chirish (agar mavjud bo'lsa)
-if [ -f "../pids/bot.pid" ]; then
-    OLD_PID=$(cat ../pids/bot.pid)
-    if ps -p $OLD_PID > /dev/null 2>&1; then
-        echo -e "${YELLOW}⚠ Eski bot jarayoni to'xtatilmoqda (PID: $OLD_PID)${NC}"
-        kill -15 $OLD_PID 2>/dev/null || true
-        sleep 2
-    fi
-fi
+# 6) Xizmatlar
+echo -e "${BLUE}▶ API (FastAPI) :${NC} http://localhost:${API_PORT}"
+start "API" pids/api.pid logs/api.log \
+    python -m uvicorn dashboard.app:app --host 0.0.0.0 --port "$API_PORT"
 
-# Botni ishga tushirish (nohup orqali)
-nohup python main.py > ../logs/bot.log 2>&1 &
-BOT_PID=$!
-echo $BOT_PID > ../pids/bot.pid
-echo -e "${GREEN}✓ Bot ishga tushdi (PID: $BOT_PID)${NC}"
-cd ..
+echo -e "${BLUE}▶ Web (Node.js):${NC} http://localhost:${WEB_PORT}"
+PORT="$WEB_PORT" PY_API_URL="http://127.0.0.1:${API_PORT}" \
+    start "Web" pids/web.pid logs/web.log \
+    node web/server.js
 
-# =====================================================
-# 7. Web Dashboard (Backend) ni ishga tushirish
-# =====================================================
-echo -e "${BLUE}▶ Web Dashboard (Backend) ishga tushirilmoqda...${NC}"
-cd construction_factory_bot/dashboard
+echo -e "${BLUE}▶ Telegram bot :${NC} python main.py"
+start "Bot" pids/bot.pid logs/bot.log python main.py
 
-# Eski jarayonni o'chirish
-if [ -f "../../pids/backend.pid" ]; then
-    OLD_PID=$(cat ../../pids/backend.pid)
-    if ps -p $OLD_PID > /dev/null 2>&1; then
-        echo -e "${YELLOW}⚠ Eski backend jarayoni to'xtatilmoqda (PID: $OLD_PID)${NC}"
-        kill -15 $OLD_PID 2>/dev/null || true
-        sleep 2
-    fi
-fi
-
-# Backendni ishga tushirish (Gunicorn orqali)
-if command -v gunicorn &> /dev/null; then
-    nohup gunicorn -w 4 -b 0.0.0.0:5000 app:app > ../../logs/backend.log 2>&1 &
-else
-    nohup python app.py > ../../logs/backend.log 2>&1 &
-fi
-BACKEND_PID=$!
-echo $BACKEND_PID > ../../pids/backend.pid
-echo -e "${GREEN}✓ Backend ishga tushdi (PID: $BACKEND_PID) - http://localhost:5000${NC}"
-cd ../..
-
-# =====================================================
-# 8. Frontend (Node.js) ni ishga tushirish
-# =====================================================
-if [ -d "construction_factory_bot/web" ]; then
-    echo -e "${BLUE}▶ Frontend ishga tushirilmoqda...${NC}"
-    cd construction_factory_bot/web
-    
-    # Node.js paketlarini o'rnatish (agar kerak bo'lsa)
-    if [ -f "package.json" ] && [ ! -d "node_modules" ]; then
-        echo -e "${YELLOW}⚠ Node.js paketlari o'rnatilmoqda...${NC}"
-        npm install
-    fi
-    
-    # Eski jarayonni o'chirish
-    if [ -f "../../pids/frontend.pid" ]; then
-        OLD_PID=$(cat ../../pids/frontend.pid)
-        if ps -p $OLD_PID > /dev/null 2>&1; then
-            echo -e "${YELLOW}⚠ Eski frontend jarayoni to'xtatilmoqda (PID: $OLD_PID)${NC}"
-            kill -15 $OLD_PID 2>/dev/null || true
-            sleep 2
-        fi
-    fi
-    
-    # Frontendni ishga tushirish
-    if [ -f "server.js" ]; then
-        nohup node server.js > ../../logs/frontend.log 2>&1 &
-    elif [ -f "public/index.html" ]; then
-        # Oddiy static server
-        if command -v python3 &> /dev/null; then
-            nohup python3 -m http.server 3000 --directory public > ../../logs/frontend.log 2>&1 &
-        else
-            nohup npx serve public -l 3000 > ../../logs/frontend.log 2>&1 &
-        fi
-    fi
-    FRONTEND_PID=$!
-    echo $FRONTEND_PID > ../../pids/frontend.pid
-    echo -e "${GREEN}✓ Frontend ishga tushdi (PID: $FRONTEND_PID) - http://localhost:3000${NC}"
-    cd ../..
-else
-    echo -e "${YELLOW}⚠ Web papkasi topilmadi, frontend ishga tushirilmadi${NC}"
-fi
-
-# =====================================================
-# 9. Xizmatlar holatini ko'rsatish
-# =====================================================
 echo -e "${BLUE}========================================${NC}"
-echo -e "${GREEN}✅ BARCHA XIZMATLAR ISHGA TUSHDI!${NC}"
+echo -e "${GREEN}✅ TAYYOR${NC}"
+echo -e "  Desktop : http://localhost:${WEB_PORT}"
+echo -e "  Mobil   : http://localhost:${WEB_PORT}/m/"
+echo -e "  API     : http://localhost:${API_PORT}/health  (docs: /docs)"
+echo -e "  Loglar  : logs/{api,web,bot}.log"
+echo -e "${YELLOW}⏹ To'xtatish: ./stop.sh${NC}"
 echo -e "${BLUE}========================================${NC}"
-echo -e "${YELLOW}📊 Xizmatlar:${NC}"
-echo -e "  🤖 Bot         : ${GREEN}http://t.me/your_bot_username${NC} (PID: $(cat pids/bot.pid 2>/dev/null || echo 'N/A'))"
-echo -e "  🖥️ Backend    : ${GREEN}http://localhost:5000${NC} (PID: $(cat pids/backend.pid 2>/dev/null || echo 'N/A'))"
-echo -e "  🌐 Frontend   : ${GREEN}http://localhost:3000${NC} (PID: $(cat pids/frontend.pid 2>/dev/null || echo 'N/A'))"
-echo -e "${BLUE}========================================${NC}"
-echo -e "${YELLOW}📝 Log fayllar:${NC}"
-echo -e "  Bot:     ${BLUE}logs/bot.log${NC}"
-echo -e "  Backend: ${BLUE}logs/backend.log${NC}"
-echo -e "  Frontend:${BLUE}logs/frontend.log${NC}"
-echo -e "${BLUE}========================================${NC}"
-echo -e "${YELLOW}⏹ To'xtatish uchun: ./stop.sh${NC}"

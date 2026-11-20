@@ -15,7 +15,7 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.filters import CommandStart, Command
 
-from config import BOT_TOKEN, ADMIN_IDS, DB_NAME
+from config import BOT_TOKEN, ADMIN_IDS, DB_NAME, validate_config
 from database.session import get_db_session
 from database import models
 from utils.notifications import set_bot_instance, notification_background_task
@@ -487,9 +487,17 @@ if __name__ == "__main__":
         os.makedirs("reports/excel", exist_ok=True)
         os.makedirs("reports/charts", exist_ok=True)
         os.makedirs("backups", exist_ok=True)
-        
+
+        # Konfiguratsiyani erta tekshirish: namuna/bo'sh token bilan Telegram
+        # "Unauthorized" beradi va konteyner cheksiz restart bo'ladi.
+        try:
+            validate_config()
+        except ValueError as exc:
+            logger.error("❌ %s", exc)
+            sys.exit(2)
+
         logger.info("=== QURILISH MATERIALLARI KORXONASI BOTI ===")
-        logger.info(f"Bot tokeni: {BOT_TOKEN[:10]}...")
+        logger.info("Bot tokeni: %s", "belgilangan" if BOT_TOKEN else "YO'Q")
         logger.info(f"Adminlar: {ADMIN_IDS}")
         logger.info(f"Database: {DB_NAME}")
         
